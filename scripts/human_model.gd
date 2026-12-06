@@ -8,7 +8,7 @@ extends Node3D
 const DIR := "res://models/ubc/"
 const BODY := {"male": "Superhero_Male_FullBody.gltf", "female": "Superhero_Female_FullBody.gltf"}
 const SKIN_TEX := {"male": "T_Superhero_Male_Ligh.png", "female": "T_Superhero_Female_Light_BaseColor.png"}
-const HAIR := {"short": "hair/Hair_SimpleParted.gltf", "long": "hair/Hair_Long.gltf", "buzzed": "hair/Hair_Buzzed.gltf"}
+const HAIR := {"buns": "hair/Hair_Buns.gltf", "short": "hair/Hair_SimpleParted.gltf", "long": "hair/Hair_Long.gltf", "buzzed": "hair/Hair_Buzzed.gltf"}
 const ARM_DOWN := 1.36  # рад: из T-позы руки опускаются вдоль тела
 
 const UAL := "res://models/ual/UAL1_Standard.glb"

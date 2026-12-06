@@ -52,6 +52,7 @@ var nearest_interactable: Interactable = null
 var _arm_flick := 0.0
 ## Насколько сейчас «горит» сила: 0 — спокойно, 1 — в полную мощь.
 var power_glow := 0.0
+var camera_distance := 7.0
 var _hand_lights: Array[OmniLight3D] = []
 var _hand_sparks: Array[GPUParticles3D] = []
 var _eye_light: OmniLight3D
@@ -93,7 +94,7 @@ func _ready() -> void:
 	cam_pitch = Node3D.new()
 	cam_rig.add_child(cam_pitch)
 	spring = SpringArm3D.new()
-	spring.spring_length = 7.0
+	spring.spring_length = camera_distance
 	spring.collision_mask = 1
 	spring.margin = 0.3
 	var sph := SphereShape3D.new()
@@ -135,9 +136,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * MOUSE_SENS
 		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, -1.25, 0.6)
 
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_distance = maxf(2.4,camera_distance-0.65)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_distance = minf(8.0,camera_distance+0.65)
+
 
 func _physics_process(delta: float) -> void:
 	delta = minf(delta, MAX_DT)
+	spring.spring_length = lerpf(spring.spring_length,camera_distance,minf(delta*13,1))
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta

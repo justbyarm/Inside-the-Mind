@@ -46,6 +46,7 @@ func _ready() -> void:
 
 
 func on_player_ready(_player: Player) -> void:
+	Sfx.play_at("bark2", Vector3(-5, 0.8, 24), self, -2.0, 0.08)
 	show_message.emit("Посёлок Глеба. Псы-тени слышат бег и шум: иди шагом, прячься за заборами.\nБрось палку телекинезом (ПКМ), чтобы отвлечь пса, или оглуши его ударом (ЛКМ).")
 	_start_step(Step.BALL)
 

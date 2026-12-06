@@ -2,6 +2,8 @@ extends Node
 ## Главный узел: меню, смена уровней, переходы, пауза, интерфейс.
 
 const LEVELS := {
+	"anna": preload("res://scripts/anna.gd"),
+	"last_night": preload("res://scripts/last_night.gd"),
 	"office": preload("res://scripts/office.gd"),
 	"theater": preload("res://scripts/theater.gd"),
 	"village": preload("res://scripts/village.gd"),
@@ -154,6 +156,8 @@ func _refresh_menu() -> void:
 		[1, "Сеанс 1. София — «Тысяча глаз»"],
 		[2, "Сеанс 2. Глеб — «Цепной»"],
 		[3, "Сеанс 3. Константин — «Последнее представление»"],
+		[4, "Сеанс 4. Анна — «С листа»"],
+		[5, "Финал. Андрей — «После приёма»"],
 	]
 	for entry in sessions:
 		var session: int = entry[0]
@@ -226,8 +230,14 @@ func _show_end() -> void:
 		player.controls_enabled = false
 	hud.visible = false
 	Sfx.stop_all_loops()
-	Sfx.set_loop("amb_office", -14.0)
-	if Game.flags.get("session3_done", false) and _end_labels.size() >= 2:
+	Sfx.stop_effects()
+	_clear_level()
+	Sfx.set_loop("amb_epilogue", -15.0)
+	if Game.flags.get("session5_done", false):
+		_end_labels[0].text = "Изнанка разума"
+		_end_labels[1].text = "На двери кабинета появилась записка: «Сегодня приём до шести».\nВ шесть Андрей выключил свет. На улице его ждала Вера."
+		_end_labels[2].text = "Конец"
+	elif Game.flags.get("session3_done", false) and _end_labels.size() >= 2:
 		_end_labels[0].text = "Конец третьего сеанса"
 		_end_labels[1].text = "Константин снова может смотреть на сцену.\nНо после салюта в кабинете дрожит стекло…"
 	elif Game.flags.get("session2_done", false) and _end_labels.size() >= 2:
@@ -254,6 +264,13 @@ func _show_menu() -> void:
 func _start_game(session := 1) -> void:
 	menu.visible = false
 	Game.reset_session()
+	if session == 4:
+		Game.flags["anna_admitted"] = true
+		_load_level("office")
+		return
+	if session == 5:
+		_load_level("last_night")
+		return
 	if session >= 2:
 		# Сеанс Софии уже пройден: сразу «на следующий день» — приходит Глеб.
 		Game.flags["session1_done"] = true
@@ -299,7 +316,9 @@ func _load_level(lvl: String, notify_ready := true) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Sfx.stop_all_loops()
 	if level.ambient_loop != "":
-		Sfx.set_loop(level.ambient_loop, -6.0)
+		Sfx.set_loop(level.ambient_loop, -13.0 if WORLD_MUSIC.has(lvl) else -6.0)
+	if WORLD_MUSIC.has(lvl):
+		Sfx.set_loop(WORLD_MUSIC[lvl], -12.0)
 	if notify_ready:
 		level.on_player_ready(player)
 
@@ -331,6 +350,23 @@ func _on_request_choice(speaker: String, question: String, options: Array, on_ch
 			on_choice.call(i))
 
 
+const WORLD_MUSIC := {
+	"theater": "score_theater",
+	"village": "score_village",
+	"circus": "score_circus",
+	"anna": "score_anna",
+	"last_night": "score_final",
+}
+
+
+const DIVE_MUSIC := {
+	"theater": "dive_sofia",
+	"village": "dive_gleb",
+	"circus": "dive_kostya",
+	"anna": "dive_anna",
+}
+
+
 # --- Переходы между мирами --------------------------------------------------------
 
 func _on_request_transition(next_level: String) -> void:
@@ -347,8 +383,14 @@ func _on_request_transition(next_level: String) -> void:
 		player.controls_enabled = false
 		player.release_held()
 	hud.set_gameplay_visible(false)
+	var anna_transition := next_level == "anna" or level_name == "anna" or next_level == "last_night"
 	var dive: Dictionary = level.get_dive_point() if level != null else {}
-	if not dive.is_empty():
+	if level_name == "office" and DIVE_MUSIC.has(next_level):
+		Sfx.set_loop("amb_office", -27.0)
+		Sfx.play(DIVE_MUSIC[next_level], -6.0)
+	if anna_transition:
+		await _fade_in_place()
+	elif not dive.is_empty():
 		await _dive_in(dive)
 	else:
 		await _rise_out()
@@ -357,7 +399,7 @@ func _on_request_transition(next_level: String) -> void:
 	hud.set_gameplay_visible(false)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	await _arrive()
+	await _arrive(anna_transition)
 	player.controls_enabled = true
 	hud.set_gameplay_visible(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -425,7 +467,7 @@ func _dive_in(dive: Dictionary) -> void:
 	face = face.normalized()
 	var cam := _make_cine(player.camera.global_transform, player.camera.fov)
 	player._arm_flick = 3.5
-	Sfx.play("dive", 0.0)
+	Sfx.play("dive", -13.0)
 	# Голова пациента начинает светиться красным.
 	var glow := OmniLight3D.new()
 	glow.light_color = Game.RED
@@ -463,7 +505,21 @@ func _rise_out() -> void:
 
 
 ## Появление в новом мире: камера влетает и опускается к герою.
-func _arrive() -> void:
+func _fade_in_place() -> void:
+	dive_rect.visible = true
+	Sfx.play("dive",-9)
+	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	tween.tween_method(func(value: float) -> void: dive_mat.set_shader_parameter("progress",value),0.0,1.0,0.65)
+	await tween.finished
+
+
+func _arrive(in_place := false) -> void:
+	if in_place:
+		var reveal := create_tween().set_trans(Tween.TRANS_SINE)
+		reveal.tween_method(func(value: float) -> void: dive_mat.set_shader_parameter("progress",value),1.0,0.0,0.65)
+		await reveal.finished
+		dive_rect.visible = false
+		return
 	var target := player.camera.global_transform
 	var from: Variant = level.get_arrival_transform()
 	var dive: Dictionary = level.get_dive_point()
@@ -519,7 +575,7 @@ func _process(_delta: float) -> void:
 
 
 func _toggle_pause() -> void:
-	if menu.visible:
+	if menu.visible or end_screen.visible:
 		return
 	var p := not get_tree().paused
 	get_tree().paused = p

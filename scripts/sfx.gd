@@ -1,7 +1,7 @@
 extends Node
 ## Звук (автозагрузка «Sfx»): короткие эффекты, 3D-звуки и фоновые петли.
 
-const LOOPS := ["amb_theater", "amb_office", "amb_village", "whisper", "heartbeat", "spot_hum", "tk_loop"]
+const LOOPS := ["amb_theater", "amb_office", "amb_village", "whisper", "heartbeat", "spot_hum", "tk_loop", "amb_circus", "amb_anna", "amb_anna_pursuit", "amb_final", "amb_epilogue", "score_theater", "score_village", "score_circus", "score_anna", "score_final"]
 
 var _streams := {}
 var _loops := {}       # имя -> AudioStreamPlayer
@@ -60,10 +60,10 @@ func play(n: String, volume_db := 0.0, pitch_jitter := 0.0) -> void:
 
 
 ## Звук в точке 3D-мира (слышно, откуда он идёт).
-func play_at(n: String, pos: Vector3, parent: Node, volume_db := 0.0, pitch_jitter := 0.0) -> void:
+func play_at(n: String, pos: Vector3, parent: Node, volume_db := 0.0, pitch_jitter := 0.0) -> AudioStreamPlayer3D:
 	if parent == null or not parent.is_inside_tree():
 		play(n, volume_db, pitch_jitter)
-		return
+		return null
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _stream(n)
 	p.volume_db = volume_db
@@ -73,6 +73,7 @@ func play_at(n: String, pos: Vector3, parent: Node, volume_db := 0.0, pitch_jitt
 	p.global_position = pos
 	p.finished.connect(p.queue_free)
 	p.play()
+	return p
 
 
 ## Плавно включить/выключить фоновую петлю. volume_db = -80 выключает.
@@ -98,3 +99,8 @@ func _process(delta: float) -> void:
 		lp.volume_db = move_toward(lp.volume_db, target, delta * 40.0)
 		if target <= -79.0 and lp.volume_db <= -79.0 and lp.playing:
 			lp.stop()
+
+
+func stop_effects() -> void:
+	for effect in _pool:
+		effect.stop()

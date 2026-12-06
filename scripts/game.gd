@@ -82,11 +82,11 @@ func load_completed_sessions() -> Dictionary:
 ## Запомнить прохождения по отдельности, не затирая завершённые сеансы.
 func save_progress() -> void:
 	var saved := load_completed_sessions()
-	for session in [1, 2, 3]:
+	for session in range(1, 6):
 		if flags.get("session%d_done" % session, false):
 			saved[str(session)] = true
 	var best := 0
-	for session in [1, 2, 3]:
+	for session in range(1, 6):
 		if saved.get(str(session), false):
 			best = session
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -97,7 +97,7 @@ func save_progress() -> void:
 func load_progress() -> int:
 	var saved := load_completed_sessions()
 	var best := 0
-	for session in [1, 2, 3]:
+	for session in range(1, 6):
 		if saved.get(str(session), false):
 			best = session
 	return best

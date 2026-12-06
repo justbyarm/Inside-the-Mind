@@ -39,7 +39,7 @@ class Rocket extends RigidBody3D:
 		reflected_by_player.emit()
 
 func _ready() -> void:
-	ambient_loop = "amb_theater"
+	ambient_loop = "amb_circus"
 	make_environment(Color("#110B19"), Color("#8E6680"), 0.25, 0.018, 0.015)
 	env.fog_light_color = Color("#402238")
 	_build_circus()
@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 		_firework_timer = 6.0
 		_flash = 0.65
 		_burst(Vector3(0,7,-17))
-		Sfx.play("shell_break",-7)
+		Sfx.play_at("shell_break",Vector3(0,7,-17),self,-3,0.08)
 		if step == Step.LIGHTS and not is_instance_valid(shot):
 			_launch()
 	_flash = maxf(0,_flash-delta)

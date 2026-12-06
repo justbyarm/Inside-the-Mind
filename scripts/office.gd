@@ -431,6 +431,8 @@ func _armchair(pos: Vector3, rot: float) -> void:
 ## Какой сейчас этап: 1 — София пришла, 2 — София после сеанса,
 ## 3 — Глеб пришёл, 4 — Глеб после сеанса.
 func _stage() -> int:
+	if Game.flags.get("anna_admitted", false):
+		return 8 if Game.flags.get("session4_done", false) else 7
 	if not Game.flags.get("session1_done", false):
 		return 1
 	if not Game.flags.get("session1_wrapped", false):
@@ -467,7 +469,9 @@ func _build_sofia() -> void:
 	var st := _stage()
 	var key := "sofia" if st <= 2 else ("gleb" if st <= 4 else "konstantin")
 	var info: Dictionary = PATIENTS[key]
-	var seated := st == 2 or st == 4 or st == 6
+	if st >= 7:
+		info = {"name":"Анна", "model":"female", "height":1.68, "look":preload("res://scripts/anna.gd").LOOK}
+	var seated := st in [2, 4, 6, 8]
 	var look: Dictionary = (info["look"] as Dictionary).duplicate()
 	look["model"] = info["model"]
 	var npc := Build.humanoid(self, SOFIA_CHAIR if seated else OUTSIDE, look, info["height"])
@@ -487,6 +491,8 @@ func _sofia_talk_point() -> void:
 	var gleb := st == 3
 	var konstantin := st == 5
 	it.prompt = "Поговорить с Глебом" if gleb else ("Поговорить с Константином" if konstantin else "Поговорить с Софией")
+	if st == 7:
+		it.prompt = "Поговорить с Анной"
 	it.position = SOFIA_CHAIR
 	add_child(it)
 	it.interacted.connect(func() -> void:
@@ -495,7 +501,13 @@ func _sofia_talk_point() -> void:
 		if m:
 			m.play_state("Sitting_Talking_Loop", 0.4)
 		var lines: Array
-		if gleb:
+		if st == 7:
+			lines = [
+				{"name":"Анна","text":"Вчера дочь включила старую запись. Я узнала, как муж кашлянул перед первой нотой. Закрыла ноутбук и накричала на неё."},
+				{"name":"Анна","text":"В ночь аварии он звонил трижды. Я выключила телефон перед выступлением. Теперь слышу звонок даже из розетки. Иногда сижу с телефоном до утра, словно ещё могу ответить."},
+				{"name":"Андрей","text":"Давайте начнём с того, что вы помните своими глазами. Если станет тяжело, скажите, и мы остановимся."},
+			]
+		elif gleb:
 			lines = [
 				{"name": "Глеб", "text": "Я курьер, на велике. Увижу большую собаку — замираю, сердце колотится. Сворачиваю в другую сторону."},
 				{"name": "Глеб", "text": "Уже два раза чуть не уволили за сорванные доставки. Да я просто… не люблю собак. Бывает же."},
@@ -516,7 +528,10 @@ func _sofia_talk_point() -> void:
 		request_dialogue.emit(lines, func() -> void:
 			if m:
 				m.play_state("Sitting_Idle_Loop", 0.4)
-			request_transition.emit("village" if gleb else ("circus" if konstantin else "theater")))
+			if st == 7:
+				request_transition.emit("anna")
+			else:
+				request_transition.emit("village" if gleb else ("circus" if konstantin else "theater")))
 	)
 
 
@@ -695,6 +710,22 @@ func on_player_ready(_player: Player) -> void:
 				{"name": "Константин", "text": "Я сыну сказал, будто касса закрылась. Сегодня скажу как было. Если пойдём в воскресенье, возьмём крайние места."},
 			], func() -> void: _sofia_leaves(_after_konstantin))
 
+		7:
+			set_objective("Дождись Анну и поговори с ней.")
+			_sofia_enters()
+		8:
+			request_dialogue.emit([
+				{"name":"Анна","text":"Я всё ещё хочу, чтобы он позвонил. Но сегодня я позвоню дочери. Попрошу прислать запись ещё раз."},
+				{"name":"Андрей","text":"Если захотите, в следующий раз послушаем её вместе."},
+			], func() -> void: _sofia_leaves(_after_anna))
+
+
+func _after_anna() -> void:
+	Sfx.play("memory", -12)
+	request_dialogue.emit([
+		{"name":"Андрей","text":"Анна уже ушла. В стекле за моей спиной открывается чужой глаз. Я оборачиваюсь, а кабинет уже пуст. Даже мой телефон лежит экраном вниз."},
+	], func() -> void: request_transition.emit("last_night"))
+
 
 func _after_sofia() -> void:
 	# След чужого страха: в окне на несколько секунд открывается глаз.
@@ -777,5 +808,6 @@ func _ring_phone() -> void:
 						Game.flags["session2_wrapped"] = true
 						request_transition.emit("next_day")
 					else:
-						request_transition.emit("end"))))
+						Game.flags["anna_admitted"] = true
+						request_transition.emit("next_day"))))
 	)
