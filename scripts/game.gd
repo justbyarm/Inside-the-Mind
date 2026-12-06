@@ -53,54 +53,44 @@ func reset_session() -> void:
 
 # --- Сохранение прогресса между запусками ---------------------------------------
 
-const SAVE_PATH := "user://progress.json"
+# Старый файл мог содержать отметки от тестовых запусков и промежуточных переходов.
+# Новая версия считает только сеансы, дошедшие до заключительной сцены.
+const SAVE_PATH := "user://completed_sessions.json"
+const SESSION_COUNT := 5
 
 
-## Сколько сеансов полностью пройдено (по сюжетным отметкам).
-func sessions_done() -> int:
-	return load_progress()
-
-
-## Отдельные отметки прохождения каждого сеанса.
 func load_completed_sessions() -> Dictionary:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return {}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
 		return {}
-	var data: Variant = JSON.parse_string(f.get_as_text())
-	if not data is Dictionary:
-		return {}
-	var saved: Dictionary = data.get("sessions", {}).duplicate()
-	# Переносим старый общий счётчик в отметки сеансов, не теряя прохождение.
-	var legacy_done := int(data.get("sessions_done", 0))
-	for i in range(1, mini(legacy_done, 3) + 1):
-		saved[str(i)] = true
-	return saved
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	if data is Dictionary:
+		var completed: Variant = data.get("sessions", {})
+		if completed is Dictionary:
+			return completed
+	return {}
 
 
-## Запомнить прохождения по отдельности, не затирая завершённые сеансы.
-func save_progress() -> void:
-	var saved := load_completed_sessions()
-	for session in range(1, 6):
-		if flags.get("session%d_done" % session, false):
-			saved[str(session)] = true
-	var best := 0
-	for session in range(1, 6):
-		if saved.get(str(session), false):
-			best = session
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"sessions_done": best, "sessions": saved}))
+func completed_count(completed: Dictionary) -> int:
+	for session in range(1, SESSION_COUNT + 1):
+		if completed.get(str(session)) != true:
+			return session - 1
+	return SESSION_COUNT
 
 
-func load_progress() -> int:
-	var saved := load_completed_sessions()
-	var best := 0
-	for session in range(1, 6):
-		if saved.get(str(session), false):
-			best = session
-	return best
+## Вызывается в конце последней сюжетной сцены, перед открытием следующего сеанса.
+func complete_session(session: int) -> void:
+	var completed := load_completed_sessions()
+	if session != completed_count(completed) + 1 or session > SESSION_COUNT:
+		return
+	completed[str(session)] = true
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify({"sessions": completed}))
+	else:
+		push_warning("Не удалось сохранить завершение сеанса %d." % session)
 
 
 func add_page() -> void:

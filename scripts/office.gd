@@ -724,7 +724,9 @@ func _after_anna() -> void:
 	Sfx.play("memory", -12)
 	request_dialogue.emit([
 		{"name":"Андрей","text":"Анна уже ушла. В стекле за моей спиной открывается чужой глаз. Я оборачиваюсь, а кабинет уже пуст. Даже мой телефон лежит экраном вниз."},
-	], func() -> void: request_transition.emit("last_night"))
+	], func() -> void:
+		Game.complete_session(4)
+		request_transition.emit("last_night"))
 
 
 func _after_sofia() -> void:
@@ -802,12 +804,15 @@ func _ring_phone() -> void:
 					{"name": "Вера Николаевна", "text": "Ну хорошо… Если что — звони. Ты не обязан справляться со всем один."},
 				], func() -> void:
 					if _stage() == 2:
+						Game.complete_session(1)
 						Game.flags["session1_wrapped"] = true
 						request_transition.emit("next_day")
 					elif _stage() == 4:
+						Game.complete_session(2)
 						Game.flags["session2_wrapped"] = true
 						request_transition.emit("next_day")
 					else:
+						Game.complete_session(3)
 						Game.flags["anna_admitted"] = true
 						request_transition.emit("next_day"))))
 	)

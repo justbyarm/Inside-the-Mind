@@ -328,4 +328,5 @@ func _answer(choice: int) -> void:
 
 func _end_story() -> void:
 	Game.flags["session5_done"] = true
+	Game.complete_session(5)
 	request_transition.emit("end")

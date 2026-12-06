@@ -151,7 +151,7 @@ func _refresh_menu() -> void:
 	for c in _menu_buttons.get_children():
 		c.queue_free()
 	var completed := Game.load_completed_sessions()
-	var done := Game.load_progress()
+	var done := Game.completed_count(completed)
 	var sessions := [
 		[1, "Сеанс 1. София — «Тысяча глаз»"],
 		[2, "Сеанс 2. Глеб — «Цепной»"],
@@ -225,7 +225,6 @@ func _build_end() -> Control:
 
 
 func _show_end() -> void:
-	Game.save_progress()
 	if player != null:
 		player.controls_enabled = false
 	hud.visible = false
@@ -262,6 +261,9 @@ func _show_menu() -> void:
 
 
 func _start_game(session := 1) -> void:
+	var done := Game.completed_count(Game.load_completed_sessions())
+	if session < 1 or session > mini(done + 1, Game.SESSION_COUNT):
+		return
 	menu.visible = false
 	Game.reset_session()
 	if session == 4:
@@ -292,7 +294,6 @@ func _clear_level() -> void:
 
 func _load_level(lvl: String, notify_ready := true) -> void:
 	_clear_level()
-	Game.save_progress()
 	level_name = lvl
 	level = Level.new() if not LEVELS.has(lvl) else LEVELS[lvl].new()
 	level.name = lvl.capitalize()
